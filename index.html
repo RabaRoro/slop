@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Boss Tower — 3D Boss Battle + Animation Editor</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --border: #1e1e2e;
+    --text: #cdd6f4;
+    --dim: #6c7086;
+    --accent: #89b4fa;
+    --danger: #f38ba8;
+    --success: #a6e3a1;
+    --warn: #f9e2af;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+  }
+  #top-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    height: 44px;
+    user-select: none;
+  }
+  #top-bar h1 { font-size: 15px; font-weight: 600; color: var(--accent); }
+  .tab {
+    padding: 5px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    font-size: 13px;
+    transition: all .15s;
+  }
+  .tab:hover { background: rgba(137,180,250,.1); }
+  .tab.active { background: rgba(137,180,250,.15); border-color: var(--accent); color: var(--accent); }
+  #viewport {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  #main {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 44px);
+  }
+  #content-area { display: flex; flex: 1; overflow: hidden; }
+  #game-canvas-wrap { flex: 1; position: relative; }
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 10px 16px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-bar {
+    background: rgba(0,0,0,.55);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    margin-bottom: 4px;
+    display: inline-block;
+    min-width: 200px;
+  }
+  .hud-bar .label { font-size: 11px; color: var(--dim); }
+  .hud-bar .bar {
+    height: 8px;
+    background: #222;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .hud-bar .bar-fill {
+    height: 100%;
+    background: var(--success);
+    border-radius: 4px;
+    transition: width .3s;
+  }
+  .hud-bar .bar-fill.posture { background: var(--warn); }
+  .hud-bar .bar-fill.hp { background: var(--danger); }
+  #editor-panel {
+    width: 420px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #editor-panel.hidden { display: none; }
+  .editor-section {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .editor-section h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .editor-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .editor-row label {
+    font-size: 12px;
+    color: var(--dim);
+    min-width: 80px;
+  }
+  .editor-row input, .editor-row select {
+    flex: 1;
+    background: #1a1a2e;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  .btn {
+    padding: 5px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #1a1a2e;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 12px;
+    transition: all .15s;
+  }
+  .btn:hover { background: #252540; }
+  .btn.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  .btn.danger { background: var(--danger); color: #111; border-color: var(--danger); }
+  #timeline {
+    background: #0e0e16;
+    border-top: 1px solid var(--border);
+    height: 120px;
+    position: relative;
+    user-select: none;
+  }
+  #timeline-header {
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--dim);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  #timeline-canvas {
+    width: 100%;
+    height: calc(100% - 26px);
+    cursor: crosshair;
+  }
+  #timeline-controls {
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border);
+  }
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 20px;
+    z-index: 100;
+    display: none;
+  }
+  #loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    font-size: 18px;
+    color: var(--accent);
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .stat-row span:last-child { color: var(--text); }
+  .tree-item {
+    padding: 3px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tree-item:hover { background: rgba(137,180,250,.1); }
+  .tree-item.selected { background: rgba(137,180,250,.2); color: var(--accent); }
+  .tree-item .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+  .tree-item.selected .dot { background: var(--accent); }
+  #keyframe-list {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 11px;
+  }
+  .kf-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .kf-row .time { color: var(--dim); min-width: 50px; }
+  .kf-row .prop { color: var(--accent); min-width: 80px; }
+  .kf-row .val { flex: 1; color: var(--text); font-family: monospace; }
+  .kf-row .del { cursor: pointer; color: var(--danger); font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="top-bar">
+  <h1>Boss Tower</h1>
+  <div class="tab active" data-view="game">Game</div>
+  <div class="tab" data-view="editor">Editor</div>
+  <div style="margin-left:auto; font-size:12px; color:var(--dim);">
+    Drag to orbit &middot; Scroll to zoom &middot; RMB to pan
+  </div>
+</div>
+<div id="main">
+  <div id="content-area">
+    <div id="game-canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="hud">
+        <div id="boss-hud" style="display:none">
+          <div class="hud-bar" style="min-width:340px">
+            <div class="label">BOSS — <span id="boss-name"></span></div>
+            <div class="bar"><div class="bar-fill hp" id="boss-hp" style="width:100%"></div></div>
+          </div>
+          <div class="hud-bar" style="min-width:340px">
+            <div class="label">POSTURE</div>
+            <div class="bar"><div class="bar-fill posture" id="boss-posture" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div id="player-hud" style="display:none">
+          <div class="hud-bar">
+            <div class="label">YOU — HP</div>
+            <div class="bar"><div class="bar-fill hp" id="player-hp" style="width:100%"></div></div>
+          </div>
+          <div class="hud-bar">
+            <div class="label">POSTURE</div>
+            <div class="bar"><div class="bar-fill posture" id="player-posture" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div id="tower-hud" style="display:none; position:absolute; top:10px; right:16px; text-align:right;">
+          <div style="font-size:24px; font-weight:700; color:var(--accent);" id="tower-floor">Floor 1</div>
+          <div style="font-size:12px; color:var(--dim);" id="tower-time">0:00</div>
+        </div>
+      </div>
+    </div>
+    <div id="editor-panel" class="hidden">
+      <div class="editor-section">
+        <h3>Model &amp; Animation Import</h3>
+        <div class="editor-row">
+          <button class="btn primary" id="btn-import-model">Import 3D Model (.glb/.gltf)</button>
+          <input type="file" id="model-file" accept=".glb,.gltf,.bin" style="display:none" />
+        </div>
+        <div class="editor-row">
+          <button class="btn" id="btn-import-anim">Import Animation</button>
+          <input type="file" id="anim-file" accept=".json,.glb" style="display:none" />
+        </div>
+        <div class="editor-row">
+          <label>Object</label>
+          <select id="obj-select"><option value="">(no model)</option></select>
+        </div>
+        <div class="editor-row">
+          <label>Animation</label>
+          <select id="anim-select"><option value="">(none)</option></select>
+        </div>
+        <div class="editor-row">
+          <button class="btn" id="btn-play-anim">Play</button>
+          <button class="btn" id="btn-stop-anim">Stop</button>
+          <button class="btn" id="btn-loop-anim">Loop</button>
+        </div>
+      </div>
+      <div class="editor-section">
+        <h3>Keyframe Editor</h3>
+        <div class="editor-row">
+          <button class="btn primary" id="btn-add-kf">+ Add Keyframe</button>
+          <button class="btn" id="btn-snap-kf">Snap to Bone</button>
+        </div>
+        <div id="keyframe-list"></div>
+      </div>
+      <div class="editor-section">
+        <h3>Properties</h3>
+        <div id="prop-panel" style="font-size:12px; color:var(--dim);">
+          Select an object or keyframe to edit properties.
+        </div>
+      </div>
+      <div class="editor-section">
+        <h3>Scene Stats</h3>
+        <div class="stat-row"><span>FPS</span><span id="stat-fps">0</span></div>
+        <div class="stat-row"><span>Draw calls</span><span id="stat-draws">0</span></div>
+        <div class="stat-row"><span>Triangles</span><span id="stat-tris">0</span></div>
+        <div class="stat-row"><span>Bones</span><span id="stat-bones">0</span></div>
+      </div>
+    </div>
+  </div>
+  <div id="timeline">
+    <div id="timeline-header">
+      <span>Animation Timeline</span>
+      <span id="timeline-time">0.00s / 0.00s</span>
+    </div>
+    <canvas id="timeline-canvas"></canvas>
+    <div id="timeline-controls">
+      <button class="btn" id="tl-play">Play</button>
+      <button class="btn" id="tl-stop">Stop</button>
+      <button class="btn" id="tl-loop">Loop</button>
+      <button class="btn" id="tl-add-kf">+ Keyframe</button>
+      <button class="btn" id="tl-scrub">Scrub</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="loading-overlay">Loading engine...</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

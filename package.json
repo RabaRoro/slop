@@ -1,0 +1,10 @@
+{
+  "name": "boss-tower",
+  "version": "1.0.0",
+  "description": "3D Sekiro-like Boss Battle Tower Mode with Custom Engine + Visual Animation Editor",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --port 3000"
+  },
+  "dependencies": {}
+}
